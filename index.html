@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>终极塔防</title>
+  <!-- Tailwind CSS v3 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome -->
+  <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+  
+  <style type="text/tailwindcss">
+    .volume-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: white;
+    }
+    
+    .volume-slider {
+      width: 100px;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.3);
+      border-radius: 2px;
+      outline: none;
+      -webkit-appearance: none;
+    }
+    
+    .volume-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: white;
+      cursor: pointer;
+    }
+    
+    .audio-toggle {
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    
+    .audio-toggle:hover {
+      transform: scale(1.1);
+    }
+    
+    .audio-toggle.muted {
+      opacity: 0.5;
+    }
+    
+    @layer utilities {
+      .text-shadow {
+        text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+      }
+      .glass {
+        background: rgba(255, 255, 255, 0.2);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        border: 1px solid rgba(255, 255, 255, 0.3);
+      }
+      .btn-3d {
+        transform: translateY(-4px);
+        box-shadow: 0 4px 0 0 rgba(0, 0, 0, 0.3);
+        transition: all 0.1s;
+      }
+      .btn-3d:active {
+        transform: translateY(0);
+        box-shadow: 0 0 0 0 rgba(0, 0, 0, 0.3);
+      }
+    }
+  </style>
+  
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow: hidden;
+      background-color: #0F172A;
+      background-image: 
+        radial-gradient(circle at 25% 25%, rgba(59, 130, 246, 0.1) 0%, transparent 50%),
+        radial-gradient(circle at 75% 75%, rgba(16, 185, 129, 0.1) 0%, transparent 50%);
+    }
+    
+    .tower-selection {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    
+    canvas {
+      image-rendering: pixelated;
+    }
+    
+    .game-container {
+      position: relative;
+      width: 100%;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    
+    .map-container {
+      position: relative;
+      width: 100%!important;
+      height: 100%!important;
+      overflow: hidden;
+    }
+    
+    .map-scroll-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+    
+    .map-content {
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+    
+    .scrollbar {
+      position: absolute;
+      background-color: rgba(255, 255, 255, 0.3);
+      border-radius: 6px;
+      opacity: 1;
+      transition: all 0.3s ease;
+      z-index: 30;
+    }
+    
+    .scrollbar:hover {
+      background-color: rgba(255, 255, 255, 0.4);
+    }
+    
+    .scrollbar-thumb {
+      position: absolute;
+      background-color: rgba(59, 130, 246, 0.9);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+    }
+    
+    .scrollbar-thumb:hover {
+      background-color: rgba(59, 130, 246, 1);
+      transform: scale(1.05);
+    }
+    
+    .scrollbar-horizontal {
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 14px;
+    }
+    
+    .scrollbar-vertical {
+      top: 0;
+      right: 0;
+      width: 14px;
+      height: 100%;
+    }
+    
+    .menu-screen, .difficulty-screen, .admin-password-screen, .admin-screen, .game-screen, .game-over-screen, .victory-screen, .tower-info-screen {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      color: white;
+      background-color: rgba(15, 23, 42, 0.95);
+      transition: opacity 0.5s ease;
+    }
+    
+    .hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    
+    .menu-title {
+      font-size: 4rem;
+      font-weight: bold;
+      margin-bottom: 2rem;
+      background: linear-gradient(90deg, #3B82F6, #10B981);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow: 0 0 15px rgba(59, 130, 246, 0.5);
+    }
+    
+    .menu-button {
+      width: 200px;
+      height: 60px;
+      margin: 10px;
+      font-size: 1.2rem;
+      font-weight: bold;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    
+    .map-container {
+      position: relative;
+      width: 100%!important;
+      height: 100%!important;
+      overflow: auto;
+      text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
+    }
+    
+    .difficulty-button {
+      width: 150px;
+      height: 50px;
+      margin: 8px;
+      font-size: 1rem;
+      font-weight: bold;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    
+    .admin-input {
+      width: 300px;
+      height: 50px;
+      font-size: 1.2rem;
+      padding: 0 1rem;
+      border-radius: 8px;
+      border: none;
+      margin-bottom: 1rem;
+      background-color: rgba(255, 255, 255, 0.2);
+      color: white;
+      backdrop-filter: blur(5px);
+    }
+    
+    .admin-input::placeholder {
+      color: rgba(255, 255, 255, 0.5);
+    }
+    
+    .tower-selection {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 200px;
+      height: 100%;
+      background-color: rgba(15, 23, 42, 0.9);
+      display: flex;
+      flex-direction: column;
+      padding: 1rem;
+      overflow-y: auto;
+    }
+    
+    .tower-selection-container {
+      position: relative;
+      transition: all 0.3s ease;
+      height: 100%;
+      overflow: visible !important;
+    }
+    
+    .tower-selection-toggle {
+      position: absolute;
+      top: 50%;
+      left: -25px;
+      transform: translateY(-50%);
+      width: 25px;
+      height: 50px;
+      background-color: rgba(59, 130, 246, 0.9);
+      border-radius: 8px 0 0 8px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      cursor: pointer;
+      z-index: 100;
+      transition: all 0.3s ease;
+      color: white;
+      box-shadow: -2px 0 5px rgba(0, 0, 0, 0.3);
+    }
+    
+    .tower-selection-toggle:hover {
+      background-color: rgba(59, 130, 246, 1);
+    }
+    
+    .tower-selection-collapsed {
+      width: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+    
+    .tower-option {
+      width: 100%;
+      padding: 10px;
+      margin-bottom: 10px;
+      background-color: rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      display: flex;
+      flex-direction: column;
+    }
+    
+    .tower-option:hover {
+      background-color: rgba(255, 255, 255, 0.2);
+    }
+    
+    .tower-option.selected {
+      border: 2px solid #3B82F6;
+      background-color: rgba(59, 130, 246, 0.2);
+    }
+    
+    .tower-option h3 {
+      font-size: 1rem;
+      margin-bottom: 5px;
+      color: #3B82F6;
+    }
+    
+    .tower-option p {
+      font-size: 0.8rem;
+      color: rgba(255, 255, 255, 0.7);
+      margin: 2px 0;
+    }
+    
+    .game-info {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 60px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 1rem;
+      background-color: rgba(15, 23, 42, 0.8);
+      backdrop-filter: blur(5px);
+      z-index: 10;
+    }
+    
+    .info-item {
+      display: flex;
+      align-items: center;
+      margin-right: 1rem;
+    }
+    
+    .info-item i {
+      margin-right: 5px;
+      color: #3B82F6;
+    }
+    
+    .tower-info {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 300px;
+      background-color: rgba(15, 23, 42, 0.95);
+      border-radius: 10px;
+      padding: 1.5rem;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+      z-index: 20;
+    }
+    
+    .tower-info h2 {
+      font-size: 1.5rem;
+      margin-bottom: 1rem;
+      color: #3B82F6;
+    }
+    
+    .tower-info p {
+      margin: 0.5rem 0;
+      color: rgba(255, 255, 255, 0.8);
+    }
+    
+    .tower-info-buttons {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 1.5rem;
+    }
+    
+    .tower-info-button {
+      padding: 0.5rem 1rem;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      font-weight: bold;
+      color: white;
+      text-align: center;
+    }
+    
+    .upgrade-button {
+      background-color: #10B981;
+    }
+    
+    .sell-button {
+      background-color: #EF4444;
+    }
+    
+    .fire-button {
+      background-color: #F59E0B;
+      color: white;
+      min-width: 80px;
+    }
+    
+    .monster-health-bar {
+      position: absolute;
+      width: 100%;
+      height: 4px;
+      background-color: rgba(0, 0, 0, 0.5);
+      bottom: -5px;
+      left: 0;
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    
+    .monster-health {
+      height: 100%;
+      background-color: #10B981;
+      transition: width 0.3s ease;
+    }
+    
+    .boss-health-bar {
+      position: absolute;
+      bottom: 50px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 80%;
+      height: 20px;
+      background-color: rgba(0, 0, 0, 0.5);
+      border-radius: 10px;
+      overflow: hidden;
+      z-index: 15;
+      box-shadow: 0 0 10px rgba(239, 68, 68, 0.5);
+    }
+    
+    .boss-health-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #EF4444, #F59E0B);
+      transition: width 0.3s ease;
+    }
+    
+    .boss-health-text {
+      position: absolute;
+      bottom: 75px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 1.2rem;
+      font-weight: bold;
+      color: #EF4444;
+      text-shadow: 0 0 5px rgba(239, 68, 68, 0.8);
+      z-index: 15;
+    }
+    
+    .wave-notification {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 3rem;
+      font-weight: bold;
+      color: white;
+      text-shadow: 0 0 10px rgba(59, 130, 246, 0.8);
+      opacity: 0;
+      transition: opacity 0.5s ease;
+      z-index: 20;
+    }
+    
+    .wave-notification.show {
+      opacity: 1;
+    }
+    
+    .floating-text {
+      position: absolute;
+      font-size: 1rem;
+      font-weight: bold;
+      color: #10B981;
+      text-shadow: 0 0 3px rgba(0, 0, 0, 0.5);
+      animation: floatUp 1s ease-out forwards;
+      pointer-events: none;
+    }
+    
+    @keyframes floatUp {
+      0% {
+        opacity: 1;
+        transform: translateY(0);
+      }
+      100% {
+        opacity: 0;
+        transform: translateY(-30px);
+      }
+    }
+    
+    .tower-range {
+      position: absolute;
+      border-radius: 50%;
+      border: 2px dashed rgba(59, 130, 246, 0.5);
+      pointer-events: none;
+      opacity: 0.7;
+      transition: all 0.3s ease;
+    }
+    
+    .tower-range.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    
+    .admin-table-container {
+      width: 80%;
+      max-height: 60vh;
+      overflow-y: auto;
+      margin: 2rem 0;
+    }
+    
+    .admin-table {
+      width: 100%;
+      border-collapse: collapse;
+      background-color: rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    
+    .admin-table th, .admin-table td {
+      padding: 1rem;
+      text-align: left;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+    }
+    
+    .admin-table th {
+      background-color: rgba(59, 130, 246, 0.2);
+      font-weight: bold;
+    }
+    
+    .admin-table input {
+      width: 100px;
+      padding: 0.5rem;
+      border-radius: 5px;
+      border: none;
+      background-color: rgba(255, 255, 255, 0.2);
+      color: white;
+    }
+    
+    .admin-table input::placeholder {
+      color: rgba(255, 255, 255, 0.5);
+    }
+    
+    .admin-tabs {
+      display: flex;
+      margin-bottom: 1rem;
+    }
+    
+    .admin-tab {
+      padding: 0.5rem 1rem;
+      margin-right: 0.5rem;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+    
+    .admin-tab.active {
+      background-color: rgba(59, 130, 246, 0.2);
+      border: 1px solid #3B82F6;
+    }
+    
+    .admin-content {
+      display: none;
+    }
+    
+    .admin-content.active {
+      display: block;
+    }
+    
+    .encyclopedia-container {
+      width: 80%;
+      height: 80%;
+      overflow-y: auto;
+      background-color: rgba(15, 23, 42, 0.9);
+      border-radius: 10px;
+      padding: 1.5rem;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+      max-height: 70vh;
+    }
+    
+    .encyclopedia-tabs {
+      display: flex;
+      margin-bottom: 1rem;
+    }
+    
+    .encyclopedia-tab {
+      padding: 0.5rem 1rem;
+      margin-right: 0.5rem;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+    
+    .encyclopedia-tab.active {
+      background-color: rgba(59, 130, 246, 0.2);
+      border: 1px solid #3B82F6;
+    }
+    
+    .encyclopedia-content {
+      display: none;
+    }
+    
+    .encyclopedia-content.active {
+      display: block;
+    }
+    
+    .encyclopedia-item {
+      margin-bottom: 1.5rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    
+    .encyclopedia-item h3 {
+      font-size: 1.2rem;
+      margin-bottom: 0.5rem;
+      color: #3B82F6;
+    }
+    
+    .encyclopedia-item p {
+      margin: 0.3rem 0;
+      color: rgba(255, 255, 255, 0.8);
+    }
+    
+    .encyclopedia-item .special {
+      color: #F59E0B;
+      font-weight: bold;
+    }
+    
+    .back-button {
+      position: absolute;
+      top: 1rem;
+      left: 1rem;
+      padding: 0.5rem 1rem;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      background-color: rgba(59, 130, 246, 0.2);
+      border: 1px solid #3B82F6;
+      z-index: 30;
+    }
+    
+    .back-button:hover {
+      background-color: rgba(59, 130, 246, 0.4);
+    }
+    
+    .game-over-screen h2, .victory-screen h2 {
+      font-size: 3rem;
+      margin-bottom: 1rem;
+      text-shadow: 0 0 10px rgba(239, 68, 68, 0.8);
+    }
+    
+    .game-over-screen p, .victory-screen p {
+      font-size: 1.2rem;
+      margin-bottom: 2rem;
+    }
+    
+    .restart-button {
+      padding: 1rem 2rem;
+      font-size: 1.2rem;
+      font-weight: bold;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      background-color: #3B82F6;
+      text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
+    }
+    
+    .restart-button:hover {
+      background-color: #2563EB;
+    }
+    
+    .tower-shoot {
+      animation: towerShoot 0.3s ease;
+    }
+    
+    @keyframes towerShoot {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.1); }
+      100% { transform: scale(1); }
+    }
+    
+    .monster-hit {
+      animation: monsterHit 0.2s ease;
+    }
+    
+    @keyframes monsterHit {
+      0% { opacity: 1; }
+      50% { opacity: 0.5; }
+      100% { opacity: 1; }
+    }
+    
+    .explosion {
+      position: absolute;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #F59E0B, #EF4444);
+      opacity: 0;
+      animation: explosion 0.5s ease-out forwards;
+      pointer-events: none;
+    }
+    
+    @keyframes explosion {
+      0% { opacity: 1; transform: scale(0.5); }
+      100% { opacity: 0; transform: scale(2); }
+    }
+    
+    .laser {
+      position: absolute;
+      height: 4px;
+      background: linear-gradient(90deg, #3B82F6, #10B981);
+      transform-origin: left center;
+      opacity: 0;
+      animation: laser 0.3s ease-out forwards;
+      pointer-events: none;
+      box-shadow: 0 0 10px rgba(59, 130, 246, 0.8);
+    }
+    
+    @keyframes laser {
+      0% { opacity: 1; }
+      100% { opacity: 0; }
+    }
+    
+    .freeze-effect {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background-color: rgba(59, 130, 246, 0.3);
+      animation: freezeEffect 1s ease-out forwards;
+      pointer-events: none;
+    }
+    
+    @keyframes freezeEffect {
+      0% { opacity: 1; transform: scale(1); }
+      100% { opacity: 0; transform: scale(1.5); }
+    }
+    
+    .stun-effect {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background-color: rgba(245, 158, 11, 0.3);
+      animation: stunEffect 1s ease-out forwards;
+      pointer-events: none;
+    }
+    
+    @keyframes stunEffect {
+      0% { opacity: 1; transform: scale(1); }
+      100% { opacity: 0; transform: scale(1.5); }
+    }
+    
+    @media (max-width: 768px) {
+      .menu-title { font-size: 2.5rem; }
+      .menu-button { width: 150px; height: 50px; font-size: 1rem; }
+      .tower-selection { width: 150px; }
+      .game-info { height: 80px; flex-direction: column; justify-content: center; align-items: flex-start; }
+      .info-item { margin-bottom: 5px; }
+      .boss-health-bar { width: 90%; bottom: 20px; }
+      .boss-health-text { bottom: 45px; font-size: 1rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="game-container">
+    <div class="menu-screen" id="menu-screen">
+      <h1 class="menu-title">终极塔防</h1>
+      <div class="menu-button bg-primary btn-3d" id="start-game">开始游戏</div>
+      <div class="menu-button bg-secondary btn-3d" id="encyclopedia">图鉴查看</div>
+      <div class="menu-button bg-accent btn-3d" id="admin-mode">管理员模式</div>
+      
+      <div class="volume-controls" style="position: absolute; bottom: 20px; right: 20px; display: flex; gap: 15px;">
+        <div class="volume-control">
+          <i class="fa fa-music audio-toggle" id="music-toggle" style="font-size: 20px;"></i>
+          <input type="range" min="0" max="1" step="0.05" value="0.5" class="volume-slider" id="music-volume">
+        </div>
+        <div class="volume-control">
+          <i class="fa fa-volume-up audio-toggle" id="sfx-toggle" style="font-size: 20px;"></i>
+          <input type="range" min="0" max="1" step="0.05" value="0.7" class="volume-slider" id="sfx-volume">
+        </div>
+      </div>
+    </div>
+    
+    <div class="difficulty-screen hidden" id="difficulty-screen">
+      <h2 class="text-3xl mb-6">选择难度</h2>
+      <div class="difficulty-button bg-green-500 btn-3d" data-difficulty="easy">简单</div>
+      <div class="difficulty-button bg-blue-500 btn-3d" data-difficulty="normal">普通</div>
+      <div class="difficulty-button bg-yellow-500 btn-3d" data-difficulty="hard">困难</div>
+      <div class="difficulty-button bg-red-500 btn-3d" data-difficulty="hell">地狱</div>
+      <div class="back-button mt-4" id="back-from-difficulty">返回</div>
+    </div>
+    
+    <div class="admin-password-screen hidden" id="admin-password-screen">
+      <h2 class="text-2xl mb-4">管理员模式</h2>
+      <input type="password" class="admin-input" placeholder="请输入密码" id="admin-password">
+      <div class="menu-button bg-accent btn-3d" id="check-password">确认</div>
+      <div class="back-button mt-4" id="back-from-password">返回</div>
+    </div>
+    
+    <div class="admin-screen hidden" id="admin-screen">
+      <h2 class="text-2xl mb-4">管理员参数调整</h2>
+      <div class="admin-tabs">
+        <div class="admin-tab active" data-tab="towers">炮塔参数</div>
+        <div class="admin-tab" data-tab="monsters">怪物参数</div>
+      </div>
+      
+      <div class="admin-content active" id="towers-content">
+        <div class="admin-table-container">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>炮塔名称</th>
+                <th>射程(格)</th>
+                <th>伤害</th>
+                <th>攻击间隔(秒)</th>
+                <th>价格</th>
+              </tr>
+            </thead>
+            <tbody id="towers-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+      
+      <div class="admin-content" id="monsters-content">
+        <div class="admin-table-container">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>怪物名称</th>
+                <th>血量</th>
+                <th>移动速度(秒/格)</th>
+                <th>核心伤害</th>
+              </tr>
+            </thead>
+            <tbody id="monsters-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+      
+      <div class="menu-button bg-primary btn-3d" id="save-admin-settings">保存设置</div>
+      <div class="back-button mt-4" id="back-from-admin">返回</div>
+    </div>
+    
+    <div class="encyclopedia-screen hidden" id="encyclopedia-screen">
+      <h2 class="text-2xl mb-4">图鉴</h2>
+      <div class="encyclopedia-tabs">
+        <div class="encyclopedia-tab active" data-tab="towers">炮塔图鉴</div>
+        <div class="encyclopedia-tab" data-tab="monsters">怪物图鉴</div>
+      </div>
+      
+      <div class="encyclopedia-container">
+        <div class="encyclopedia-content active" id="towers-encyclopedia"></div>
+        <div class="encyclopedia-content" id="monsters-encyclopedia"></div>
+      </div>
+      
+      <div class="back-button" id="back-from-encyclopedia">返回</div>
+    </div>
+    
+    <div class="game-screen hidden" id="game-screen">
+      <div class="game-info">
+        <div class="info-items" style="display: flex; gap: 20px;">
+          <div class="info-item">
+            <i class="fa fa-star"></i>
+            <span id="difficulty-display">难度: 简单</span>
+          </div>
+          <div class="info-item">
+            <i class="fa fa-wave-square"></i>
+            <span id="wave-display">波数: 1/100</span>
+          </div>
+          <div class="info-item">
+            <i class="fa fa-money"></i>
+            <span id="money-display">金钱: 1000</span>
+          </div>
+          <div class="info-item">
+            <i class="fa fa-heart"></i>
+            <span id="core-health-display">核心血量: 100</span>
+          </div>
+        </div>
+      </div>
+      
+      <div class="game-content" style="position: absolute; top: 60px; left: 0; width: 100%; height: calc(100% - 60px); display: flex;">
+        <div class="map-container">
+          <canvas id="game-canvas" width="1200" height="800"></canvas>
+        </div>
+        
+        <div class="tower-selection-container" id="tower-selection-container" style="width: 220px; transition: all 0.3s ease;">
+          <div class="tower-selection-toggle" id="tower-selection-toggle">
+            <i class="fa fa-chevron-left" id="toggle-icon"></i>
+          </div>
+          <div class="tower-selection" id="tower-selection"></div>
+        </div>
+      </div>
+      
+      <div class="wave-notification" id="wave-notification">第1波</div>
+      
+      <div class="boss-health-bar hidden" id="boss-health-bar">
+        <div class="boss-health-fill" id="boss-health-fill" style="width: 100%;"></div>
+      </div>
+      <div class="boss-health-text hidden" id="boss-health-text">BOSS: 100000/100000</div>
+    </div>
+    
+    <div class="tower-info-screen hidden" id="tower-info-screen">
+      <div class="tower-info">
+        <div class="tower-info-header">
+          <h2 id="tower-info-name">能量炮</h2>
+          <button class="close-button" id="close-tower-info">✕</button>
+        </div>
+        <p><strong>等级:</strong> <span id="tower-info-level">1</span></p>
+        <p><strong>射程:</strong> <span id="tower-info-range">6</span> 格</p>
+        <p><strong>伤害:</strong> <span id="tower-info-damage">10</span></p>
+        <p><strong>攻击间隔:</strong> <span id="tower-info-fire-rate">1.0</span> 秒</p>
+        <p><strong>特殊效果:</strong> <span id="tower-info-special">最基础的炮台，也是最便宜的</span></p>
+        <div class="tower-info-buttons">
+          <div class="tower-info-button upgrade-button" id="upgrade-tower">升级 (花费: <span id="upgrade-cost">25</span>)</div>
+          <div class="tower-info-button sell-button" id="sell-tower">出售 (获得: <span id="sell-amount">50</span>)</div>
+        </div>
+      </div>
+    </div>
+    
+    <div class="game-over-screen hidden" id="game-over-screen">
+      <h2>游戏结束</h2>
+      <p>你坚持了 <span id="waves-survived">0</span> 波</p>
+      <div class="restart-button" id="restart-game">重新开始</div>
+    </div>
+    
+    <div class="victory-screen hidden" id="victory-screen">
+      <h2>恭喜通关!</h2>
+      <p>你成功击败了最终BOSS!</p>
+      <div class="restart-button" id="victory-restart">重新开始</div>
+    </div>
+  </div>
+  
+  <script>
+    const soundManager = {
+      musicEnabled: true,
+      sfxEnabled: true,
+      musicVolume: 0.5,
+      sfxVolume: 0.7,
+      audioContext: null,
+      
+      init() {
+        this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        document.addEventListener('click', this.unlockAudio.bind(this), { once: true });
+      },
+      
+      unlockAudio() {
+        if (this.audioContext.state === 'suspended') {
+          this.audioContext.resume();
+        }
+      },
+      
+      playSound(id) {
+        if (!this.sfxEnabled || !this.audioContext) return;
+        
+        const ctx = this.audioContext;
+        const volume = this.sfxVolume;
+        
+        switch (id) {
+          case 'buttonClickSound':
+            this.playTone(ctx, 800, 0.1, 'square', volume * 0.5);
+            break;
+          case 'enemyHitSound':
+            this.playTone(ctx, 200, 0.15, 'sawtooth', volume * 0.3);
+            break;
+          case 'enemyDieSound':
+            this.playTone(ctx, 150, 0.3, 'sawtooth', volume * 0.4);
+            setTimeout(() => this.playTone(ctx, 100, 0.2, 'sawtooth', volume * 0.3), 150);
+            break;
+          case 'gameOverSound':
+            this.playTone(ctx, 200, 0.5, 'sine', volume * 0.3);
+            setTimeout(() => this.playTone(ctx, 150, 0.5, 'sine', volume * 0.3), 500);
+            setTimeout(() => this.playTone(ctx, 100, 0.5, 'sine', volume * 0.3), 1000);
+            break;
+          case 'victorySound':
+            this.playTone(ctx, 523, 0.3, 'sine', volume * 0.4);
+            setTimeout(() => this.playTone(ctx, 659, 0.3, 'sine', volume * 0.4), 300);
+            setTimeout(() => this.playTone(ctx, 784, 0.4, 'sine', volume * 0.5), 600);
+            break;
+          case 'towerPlaceSound':
+            this.playTone(ctx, 400, 0.15, 'sine', volume * 0.4);
+            setTimeout(() => this.playTone(ctx, 600, 0.2, 'sine', volume * 0.3), 100);
+            break;
+          case 'towerUpgradeSound':
+            this.playTone(ctx, 500, 0.1, 'sine', volume * 0.4);
+            setTimeout(() => this.playTone(ctx, 700, 0.1, 'sine', volume * 0.4), 100);
+            setTimeout(() => this.playTone(ctx, 900, 0.2, 'sine', volume * 0.5), 200);
+            break;
+        }
+      },
+      
+      playTone(ctx, frequency, duration, type, volume) {
+        const oscillator = ctx.createOscillator();
+        const gainNode = ctx.createGain();
+        
+        oscillator.connect(gainNode);
+        gainNode.connect(ctx.destination);
+        
+        oscillator.type = type;
+        oscillator.frequency.setValueAtTime(frequency, ctx.currentTime);
+        
+        gainNode.gain.setValueAtTime(volume, ctx.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + duration);
+        
+        oscillator.start(ctx.currentTime);
+        oscillator.stop(ctx.currentTime + duration);
+      },
+      
+      playBackgroundMusic() {
+        if (!this.musicEnabled || !this.audioContext) return;
+        this.playAmbientMusic();
+      },
+      
+      playAmbientMusic() {
+        const ctx = this.audioContext;
+        const notes = [261.63, 293.66, 329.63, 349.23, 392.00, 440.00, 493.88];
+        let noteIndex = 0;
+        
+        const playNote = () => {
+          if (!this.musicEnabled) return;
+          
+          const oscillator = ctx.createOscillator();
+          const gainNode = ctx.createGain();
+          
+          oscillator.connect(gainNode);
+          gainNode.connect(ctx.destination);
+          
+          oscillator.type = 'sine';
+          oscillator.frequency.setValueAtTime(notes[noteIndex % notes.length], ctx.currentTime);
+          
+          gainNode.gain.setValueAtTime(this.musicVolume * 0.1, ctx.currentTime);
+          gainNode.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 2);
+          
+          oscillator.start(ctx.currentTime);
+          oscillator.stop(ctx.currentTime + 2);
+          
+          noteIndex++;
+          setTimeout(playNote, 1500);
+        };
+        
+        playNote();
+      },
+      
+      pauseBackgroundMusic() {
+        this.musicEnabled = false;
+      },
+      
+      setMusicVolume(volume) {
+        this.musicVolume = volume;
+      },
+      
+      setSfxVolume(volume) {
+        this.sfxVolume = volume;
+      },
+      
+      toggleMusic() {
+        this.musicEnabled = !this.musicEnabled;
+        if (this.musicEnabled) {
+          this.playBackgroundMusic();
+        } else {
+          this.pauseBackgroundMusic();
+        }
+        return this.musicEnabled;
+      },
+      
+      toggleSfx() {
+        this.sfxEnabled = !this.sfxEnabled;
+        return this.sfxEnabled;
+      }
+    };
+    
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#3B82F6',
+            secondary: '#10B981',
+            accent: '#F59E0B',
+            danger: '#EF4444',
+            dark: '#1F2937',
+            light: '#F3F4F6'
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          animation: {
+            'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+          }
+        }
+      }
+    };
+    
+    document.addEventListener('DOMContentLoaded', () => {
+      soundManager.init();
+      
+      document.getElementById('music-toggle').addEventListener('click', () => {
+        const isEnabled = soundManager.toggleMusic();
+        document.getElementById('music-toggle').classList.toggle('muted', !isEnabled);
+      });
+      
+      document.getElementById('sfx-toggle').addEventListener('click', () => {
+        const isEnabled = soundManager.toggleSfx();
+        document.getElementById('sfx-toggle').classList.toggle('muted', !isEnabled);
+      });
+      
+      document.getElementById('music-volume').addEventListener('input', (e) => {
+        soundManager.setMusicVolume(parseFloat(e.target.value));
+      });
+      
+      document.getElementById('sfx-volume').addEventListener('input', (e) => {
+        soundManager.setSfxVolume(parseFloat(e.target.value));
+      });
+    });
+  </script>
+  
+  <script src="js/game-data.js"></script>
+  <script src="js/game-logic.js"></script>
+  <script src="js/game-render.js"></script>
+  <script src="js/ui-controls.js"></script>
+  <script src="js/game-main.js"></script>
+  
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      initGame();
+    });
+  </script>
+</body>
+</html>
