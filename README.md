@@ -1,3 +1,6 @@
+<<<<<<< HEAD
+# tower-defense-game
+=======
 # 塔防游戏 - 操作说明
 
 ## 游戏简介
@@ -60,3 +63,4 @@
 ## 特殊功能
 
 游戏中隐藏了一些特殊功能，等待玩家去发现和解锁。
+>>>>>>> c404d44 (Initial commit - Tower Defense Game)
